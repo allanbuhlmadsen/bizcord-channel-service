@@ -4,6 +4,7 @@ using ChannelService.Service;
 using ChannelService.Tests.Fakes;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using Shared.Contracts.Events;
 
 namespace ChannelService.Tests.Service;
 
@@ -83,6 +84,78 @@ public class ChannelAppServiceTests
 
         // Assert
         membership.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task JoinAsync_AddsTheCaller_WithTheMemberRole_AndAnnouncesIt()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var channel = Channel.Create(ChannelName.Create("general"), "General discussion");
+
+        var repository = new FakeChannelRepository();
+        repository.Seed(channel);
+
+        var client = new FakeMessageClient();
+
+        var service = new ChannelAppService(
+            repository,
+            new ChannelConverter(),
+            client,
+            NullLogger<ChannelAppService>.Instance);
+
+        // Act
+        var member = await service.JoinAsync(channel.Id, userId, CancellationToken.None);
+
+        // Assert
+        member.Should().NotBeNull();
+        member!.UserId.Should().Be(userId);
+        member.Role.Should().Be("Member");
+        channel.Members.Should().ContainSingle(m => m.UserId == userId);
+        client.SinglePublished<ChannelMemberJoined>().UserId.Should().Be(userId);
+    }
+
+    [Fact]
+    public async Task JoinAsync_ReturnsNull_WhenTheChannelDoesNotExist()
+    {
+        // Arrange
+        var service = new ChannelAppService(
+            new FakeChannelRepository(),
+            new ChannelConverter(),
+            new FakeMessageClient(),
+            NullLogger<ChannelAppService>.Instance);
+
+        // Act
+        var member = await service.JoinAsync(
+            Guid.NewGuid(), Guid.NewGuid(), CancellationToken.None);
+
+        // Assert
+        member.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task JoinAsync_Throws_WhenTheUserIsAlreadyAMember()
+    {
+        // Arrange
+        var userId = Guid.NewGuid();
+        var channel = Channel.Create(ChannelName.Create("general"), "General discussion");
+        channel.AddMember(userId, MemberRole.Admin);
+
+        var repository = new FakeChannelRepository();
+        repository.Seed(channel);
+
+        var service = new ChannelAppService(
+            repository,
+            new ChannelConverter(),
+            new FakeMessageClient(),
+            NullLogger<ChannelAppService>.Instance);
+
+        // Act
+        var join = async () =>
+            await service.JoinAsync(channel.Id, userId, CancellationToken.None);
+
+        // Assert
+        await join.Should().ThrowAsync<AlreadyAMemberException>();
     }
 
     [Fact]

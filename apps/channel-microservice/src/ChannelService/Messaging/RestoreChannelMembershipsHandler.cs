@@ -56,8 +56,8 @@ public sealed class RestoreChannelMembershipsHandler
                 continue;
             }
 
-            channel.AddMember(removal.UserId, removal.Role);
-            await _channels.UpdateAsync(channel, cancellationToken);
+            var member = channel.AddMember(removal.UserId, removal.Role);
+            await _channels.AddMemberAsync(channel, member, cancellationToken);
             restored++;
         }
 

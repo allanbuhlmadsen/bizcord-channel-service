@@ -33,4 +33,26 @@ public class ChannelsControllerTests
         result.Result.Should().BeOfType<StatusCodeResult>()
             .Which.StatusCode.Should().Be(403);
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("not-a-guid")]
+    public async Task Join_Returns401_WhenThereIsNoUsableUserId(string? userId)
+    {
+        // Arrange
+        var service = new ChannelAppService(
+            new FakeChannelRepository(),
+            new ChannelConverter(),
+            new FakeMessageClient(),
+            NullLogger<ChannelAppService>.Instance);
+
+        var controller = new ChannelsController(service);
+
+        // Act
+        var result = await controller.Join(
+            Guid.NewGuid(), userId, CancellationToken.None);
+
+        // Assert
+        result.Result.Should().BeOfType<UnauthorizedResult>();
+    }
 }

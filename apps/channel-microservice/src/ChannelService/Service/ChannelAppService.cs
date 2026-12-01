@@ -179,6 +179,52 @@ public sealed class ChannelAppService : IChannelAppService
         return true;
     }
 
+    public async Task<ChannelMemberDto?> JoinAsync(
+    Guid channelId,
+    Guid userId,
+    CancellationToken cancellationToken = default)
+    {
+        var channel = await _repository.GetByIdAsync(channelId, cancellationToken);
+
+        if (channel is null)
+        {
+            return null;
+        }
+
+        if (channel.Members.Any(member => member.UserId == userId))
+        {
+            throw new AlreadyAMemberException(userId, channelId);
+        }
+
+        var joined = channel.AddMember(userId, MemberRole.Member);
+
+        await _repository.AddMemberAsync(channel, joined, cancellationToken);
+
+        try
+        {
+            await _messageClient.PublishAsync(
+                new ChannelMemberJoined(channel.Id, userId, joined.Role.ToString()),
+                cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            // Same choice as CreateAsync: the membership exists and the caller
+            // gets it back. What is lost is the announcement. See failure-points.md.
+            _logger.LogError(
+                exception,
+                "User {UserId} joined channel {ChannelId} but ChannelMemberJoined could not be published",
+                userId,
+                channel.Id);
+        }
+
+        return new ChannelMemberDto
+        {
+            UserId = joined.UserId,
+            Role = joined.Role.ToString(),
+            JoinedAt = joined.JoinedAt
+        };
+    }
+
     private static ChannelName ParseName(string? value)
     {
         try

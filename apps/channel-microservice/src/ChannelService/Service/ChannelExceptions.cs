@@ -15,3 +15,11 @@ public class ChannelNameAlreadyExistsException : Exception
     {
     }
 }
+
+public class AlreadyAMemberException : Exception
+{
+    public AlreadyAMemberException(Guid userId, Guid channelId)
+        : base($"User '{userId}' is already a member of channel '{channelId}'.")
+    {
+    }
+}

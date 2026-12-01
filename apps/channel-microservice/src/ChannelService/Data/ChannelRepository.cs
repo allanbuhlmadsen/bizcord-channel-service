@@ -42,7 +42,25 @@ public sealed class ChannelRepository : IChannelRepository
         Channel channel,
         CancellationToken cancellationToken = default)
     {
-        _context.Channels.Update(channel);
+        // The channel must have been loaded through this same repository, and is
+        // therefore tracked by this context. The change tracker already knows which
+        // of its properties changed. Calling Update() here would overrule it and
+        // mark every member Modified, including any that is in fact new.
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task AddMemberAsync(
+        Channel channel,
+        ChannelMember member,
+        CancellationToken cancellationToken = default)
+    {
+        // The channel is tracked; the member is not. Entity Framework Core decides
+        // whether an unknown object is new by looking at its key, and ChannelMember
+        // assigns its own Id in Create. The key is therefore already set when the
+        // change tracker first sees the member, and it concludes that the row exists
+        // and must be updated. Saying Added answers that question rather than
+        // leaving it to be inferred from the key.
+        _context.Entry(member).State = EntityState.Added;
         await _context.SaveChangesAsync(cancellationToken);
     }
 

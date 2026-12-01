@@ -38,4 +38,9 @@ public interface IChannelAppService
     Task<bool> DeleteAsync(
         Guid id,
         CancellationToken cancellationToken = default);
+
+    Task<ChannelMemberDto?> JoinAsync(
+        Guid channelId,
+        Guid userId,
+        CancellationToken cancellationToken = default);
 }
