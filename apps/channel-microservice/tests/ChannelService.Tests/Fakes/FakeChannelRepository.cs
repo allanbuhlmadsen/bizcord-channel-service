@@ -42,6 +42,19 @@ public sealed class FakeChannelRepository : IChannelRepository
         return Task.CompletedTask;
     }
 
+    public Task AddMemberAsync(
+        Channel channel,
+        ChannelMember member,
+        CancellationToken cancellationToken = default)
+    {
+        // The member is already in the channel's own collection, because AddMember
+        // put it there. There is no change tracker here to inform, so storing the
+        // channel is all this fake has to do. The member parameter exists to satisfy
+        // the interface, not because this implementation needs it.
+        _channels[channel.Id] = channel;
+        return Task.CompletedTask;
+    }
+
     public Task DeleteAsync(
         Channel channel,
         CancellationToken cancellationToken = default)

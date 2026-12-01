@@ -121,7 +121,35 @@ public sealed class ChannelsController : ControllerBase
         var deleted = await _service.DeleteAsync(id, cancellationToken);
         return deleted ? NoContent() : NotFound();
     }
-    
+
+    [HttpPost("{channelId:guid}/members/me")]
+    public async Task<ActionResult<ChannelMemberDto>> Join(
+        Guid channelId,
+        [FromHeader(Name = "X-UserId")] string? userId,
+        CancellationToken cancellationToken)
+    {
+        var currentUser = ParseUserId(userId);
+
+        if (currentUser is null)
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var member = await _service.JoinAsync(
+                channelId, currentUser.Value, cancellationToken);
+
+            return member is null
+                ? NotFound()
+                : StatusCode(StatusCodes.Status201Created, member);
+        }
+        catch (AlreadyAMemberException exception)
+        {
+            return Conflict(new { error = exception.Message });
+        }
+    }
+
     private static Guid? ParseUserId(string? value) =>
         Guid.TryParse(value, out var userId) ? userId : null;
 }

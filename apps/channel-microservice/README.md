@@ -95,6 +95,10 @@ Unit tests run on their own. The integration test boots the service through `Web
 
 Stop the `channel-service` container first if it is running. It shares the subscription id with the test and will consume the test's messages.
 
+Visual Studio's Test Explorer cannot run the integration test unless Visual Studio itself was started with `VAULT_TOKEN` in its environment. A variable set in a PowerShell window afterwards is not inherited, and the test fails with the service unable to start. Run `dotnet test` from the window that holds the token instead.
+
+`ChannelRepositoryTests` use a real `ChannelContext` rather than a fake, and read the result back through a context of their own, whose change tracker is empty. That is deliberate: a fake repository is a dictionary and cannot reproduce how Entity Framework Core decides whether an object is new. Adding a member to a channel that was already stored failed for that reason, and no test could notice, because no test went through Entity Framework Core on that path.
+
 ## Running locally
 
 Requires RabbitMQ on localhost:5672 and an unsealed Vault on localhost:8200. In PowerShell:
@@ -113,6 +117,7 @@ One row per endpoint. "Method" is the HTTP method, "Path" the address, and "Purp
 | GET    | /channels/user/me               | List channels the caller is a member of                      |
 | GET    | /channels/{id}/members/{userId} | Whether a user is a member of a channel, and with which role |
 | POST   | /channels                       | Create a channel                                             |
+| POST   | /channels/{id}/members/me       | Join a channel as the caller                                 |
 | PUT    | /channels/{id}                  | Update a channel                                             |
 | DELETE | /channels/{id}                  | Delete a channel                                             |
 
@@ -125,6 +130,8 @@ Example:
 ### Caller identity
 
 `GET /channels/user/me` needs an `X-UserId` header holding the caller's id, and returns `401` without it. `POST /channels` reads the same header and records the caller as an `Admin` member of the new channel; without the header the channel is still created, but with no members.
+
+`POST /channels/{id}/members/me` reads the same header and adds the caller to the channel as a `Member`. It returns `401` without a usable header, `404` when the channel does not exist, and `409` when the caller is already a member. There is no endpoint for adding somebody else: a membership can only be created by the person it belongs to, or by whoever creates the channel.
 
 An API gateway in front of this service is expected to populate that header from a validated token and to strip whatever the client sent. A direct call to this service bypasses that, so a real deployment must keep the service unreachable except through the gateway.
 
@@ -176,4 +183,4 @@ A backend-for-frontend in the strict sense is its own deployable unit, with its 
     src/ChannelService/         service code
     src/ChannelService.Shared/  this service's outward contract (DTOs)
     src/Shared.Contracts/       events shared across the system
-    tests/                      unit, contract and integration tests
+    tests/                      unit, repository, contract and integration tests

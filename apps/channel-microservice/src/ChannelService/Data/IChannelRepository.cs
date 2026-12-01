@@ -19,6 +19,11 @@ public interface IChannelRepository
         Channel channel,
         CancellationToken cancellationToken = default);
 
+    Task AddMemberAsync(
+        Channel channel,
+        ChannelMember member,
+        CancellationToken cancellationToken = default);
+
     Task DeleteAsync(
         Channel channel,
         CancellationToken cancellationToken = default);
