@@ -1,0 +1,140 @@
+{
+  "Routes": [
+    {
+      "Key": "channels-list",
+      "UpstreamPathTemplate": "/channels",
+      "UpstreamHttpMethod": [ "Get" ],
+      "DownstreamPathTemplate": "/channels",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "host.docker.internal",
+          "Port": 8000
+        }
+      ],
+      "AuthenticationOptions": {
+        "AuthenticationProviderKeys": [ "Bearer" ],
+        "AllowedScopes": [ "channel.read" ]
+      }
+    },
+    {
+      "Key": "channels-mine",
+      "UpstreamPathTemplate": "/channels/me",
+      "UpstreamHttpMethod": [ "Get" ],
+      "DownstreamPathTemplate": "/channels/user/me",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "host.docker.internal",
+          "Port": 8000
+        }
+      ],
+      "AuthenticationOptions": {
+        "AuthenticationProviderKeys": [ "Bearer" ],
+        "AllowedScopes": [ "channel.read" ]
+      },
+      "AddHeadersToRequest": {
+        "X-UserId": "Claims[sub] > value"
+      },
+      "Priority": 2
+    },
+    {
+      "Key": "channels-membership",
+      "UpstreamPathTemplate": "/channels/{channelId}/members/{userId}",
+      "UpstreamHttpMethod": [ "Get" ],
+      "DownstreamPathTemplate": "/channels/{channelId}/members/{userId}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "host.docker.internal",
+          "Port": 8000
+        }
+      ],
+      "AuthenticationOptions": {
+        "AuthenticationProviderKeys": [ "Bearer" ],
+        "AllowedScopes": []
+      },
+      "RouteClaimsRequirement": {
+        "role": "internal-service"
+      },
+      "AddHeadersToRequest": {
+        "X-Role": "Claims[role] > value"
+      }
+    },
+    {
+      "Key": "channels-join",
+      "UpstreamPathTemplate": "/channels/{channelId}/members/me",
+      "UpstreamHttpMethod": [ "Post" ],
+      "DownstreamPathTemplate": "/channels/{channelId}/members/me",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "host.docker.internal",
+          "Port": 8000
+        }
+      ],
+      "AuthenticationOptions": {
+        "AuthenticationProviderKeys": [ "Bearer" ],
+        "AllowedScopes": [ "channel.write" ]
+      },
+      "AddHeadersToRequest": {
+        "X-UserId": "Claims[sub] > value"
+      },
+      "Priority": 2
+    },
+    {
+      "Key": "channels-create",
+      "UpstreamPathTemplate": "/channels",
+      "UpstreamHttpMethod": [ "Post" ],
+      "DownstreamPathTemplate": "/channels",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "host.docker.internal",
+          "Port": 8000
+        }
+      ],
+      "AuthenticationOptions": {
+        "AuthenticationProviderKeys": [ "Bearer" ],
+        "AllowedScopes": [ "channel.write" ]
+      },
+      "AddHeadersToRequest": {
+        "X-UserId": "Claims[sub] > value"
+      }
+    },
+    {
+      "Key": "channels-get",
+      "UpstreamPathTemplate": "/channels/{id}",
+      "UpstreamHttpMethod": [ "Get" ],
+      "DownstreamPathTemplate": "/channels/{id}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "host.docker.internal",
+          "Port": 8000
+        }
+      ],
+      "AuthenticationOptions": {
+        "AuthenticationProviderKeys": [ "Bearer" ],
+        "AllowedScopes": [ "channel.read" ]
+      }
+    },
+    {
+      "Key": "channels-modify",
+      "UpstreamPathTemplate": "/channels/{id}",
+      "UpstreamHttpMethod": [ "Put", "Delete" ],
+      "DownstreamPathTemplate": "/channels/{id}",
+      "DownstreamScheme": "http",
+      "DownstreamHostAndPorts": [
+        {
+          "Host": "host.docker.internal",
+          "Port": 8000
+        }
+      ],
+      "AuthenticationOptions": {
+        "AuthenticationProviderKeys": [ "Bearer" ],
+        "AllowedScopes": [ "channel.write" ]
+      }
+    }
+  ]
+}
