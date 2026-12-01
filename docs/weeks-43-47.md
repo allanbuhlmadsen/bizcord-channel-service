@@ -342,9 +342,9 @@ Seven of the 26 tests are the saga's: four in `BanSagaOrchestratorTests` for the
 That the wiring is real, and not only exercised in tests, shows in the service's startup log:
 
     docker compose up -d channel-service
-    docker compose logs channel-service | Select-String "Subscribed to channel-service.(InitiateBan|UserBanned|RemoveUserFromChannels|RestoreChannelMemberships)"
+    docker compose logs channel-service | Select-String "Subscribed to channel-service.(InitiateBan|UserBanned|RemoveUserFromChannels|RestoreChannelMemberships)" | Select-Object -Last 4
 
-The filter names four of them. Thirteen of the fifteen subscriptions in that log belong to the saga — every command and event in `Shared.Contracts` that carries a `SagaId`. The two that do not are `ChannelCreated` and `MessagePostedEvent`, which predate it. The service listens for all of them on the broker whether or not the other three services exist.
+The filter names four of them, and `Select-Object -Last 4` keeps only the most recent startup — the container's log holds one set of subscription lines for every time it has started. Thirteen of the fifteen subscriptions in that log belong to the saga — every command and event in `Shared.Contracts` that carries a `SagaId`. The two that do not are `ChannelCreated` and `MessagePostedEvent`, which predate it. The service listens for all of them on the broker whether or not the other three services exist.
 
 ### A compensating action that had never run
 
@@ -394,7 +394,11 @@ Then look at what the sidecar collected:
 
 The record carries the originating container in its tag, the line itself in `log`, and whether it came from stdout or stderr in `stream`.
 
-**If nothing comes back, wait a minute and create another channel.** Fluentd discovers a new container's log file on a refresh that runs about once a minute, and starts tailing at the end of the file. Everything written between a container starting and its file being discovered is never collected. That is a property of the pattern, not a fault in the configuration, and it was visible the first time this was set up: a channel created 33 seconds too early never reached Fluentd.
+**If nothing comes back, wait a minute and create another channel under a different name.** Fluentd discovers a log file on a refresh that runs about once a minute, and starts tailing it at the end. Everything written between the file appearing and its being discovered is never collected.
+
+This only bites when the container is created anew — after `docker compose up --build`, or after a `down` — because that gives it a new id and therefore a new log file. A container that is merely restarted keeps both, and Fluentd is already tailing it, so its lines are collected at once.
+
+It is a property of the pattern rather than a fault in the configuration, and it was visible the first time this was set up: a channel created 33 seconds too early never reached Fluentd.
 
 ### Running and verifying — GraphQL
 
