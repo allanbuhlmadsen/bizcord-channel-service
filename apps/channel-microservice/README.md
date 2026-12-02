@@ -25,6 +25,8 @@ Do not use `docker compose down -v`. That deletes the `vault-data` volume, and w
 
 The RabbitMQ username and password are not in this repository. They live in Vault under `secret/channel-service`, and the service reads them at startup. The host name stays in ordinary configuration — `localhost` in `appsettings.json`, `rabbitmq` in `docker-compose.yml` — because a host name is not a secret.
 
+Where they come from is named by `Messaging:CredentialsSource`, which must be `Vault` or `Configuration`. `appsettings.json` sets it to `Vault`, so running locally and under Docker Compose works as described below. The Kubernetes Deployment in `kubernetes/deployment.yml` sets it to `Configuration` instead, and supplies `Messaging__Username` and `Messaging__Password` from the Secret that the RabbitMQ cluster operator generated. A missing or unknown value stops the service.
+
 ### First-time setup
 
 Vault starts empty and sealed.
@@ -55,7 +57,7 @@ The application token expires. Create a new one with the `vault token create` co
 
 ### When Vault is unavailable
 
-The service does not start. There is no fallback, and that is deliberate: a fallback would mean a copy of the credentials somewhere outside Vault, which is what this is meant to remove.
+When Vault is the named source, the service does not start. There is no fallback, and that is deliberate: a fallback would mean a copy of the credentials somewhere outside Vault, which is what this is meant to remove.
 
 A service that is **already running** keeps working while Vault is sealed, because it read the secret once at startup and holds it in memory. The task text says requests should fail while Vault is sealed; that holds for a service that reads the secret on every request, not for one that reads it at startup, which is what the same task text asks for. The failure shows up on the next start.
 
@@ -107,6 +109,41 @@ Requires RabbitMQ on localhost:5672 and an unsealed Vault on localhost:8200. In 
 
     $env:VAULT_TOKEN = "hvs.your-token-here"
     dotnet run --project src/ChannelService
+
+## Running on Kubernetes
+
+The manifests are in `kubernetes/`. They were written for the local cluster Docker Desktop creates with the Kubeadm provisioner, which shares its image store with Docker: the image is built locally and never pushed to a registry.
+
+| File | What it creates |
+| --- | --- |
+| `rabbitmq.yml` | A `RabbitmqCluster`. The operator turns it into a StatefulSet, services, a disk, and a Secret with generated credentials |
+| `deployment.yml` | This service, one replica, taking those credentials from that Secret |
+| `service.yml` | A ClusterIP service in front of it, port 80 to the container's 8080 |
+| `headlamp-reader.yml` | A read-only account for the Headlamp dashboard. A separate exercise, not part of the service |
+
+The RabbitMQ cluster operator has required cert-manager since its version 2.20.0, which the upstream quickstart URL does not mention: without it the operator's pod waits forever for a certificate that nothing issues. Install both, pinned:
+
+    kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.21.1/cert-manager.yaml
+    kubectl -n cert-manager rollout status deployment/cert-manager-webhook --timeout=180s
+    kubectl apply -f "https://github.com/rabbitmq/cluster-operator/releases/download/v2.23.3/cluster-operator.yml"
+    kubectl -n rabbitmq-system rollout status deployment/rabbitmq-cluster-operator --timeout=180s
+
+Then build the image and apply the manifests, from `apps/channel-microservice`:
+
+    docker build -t channel-service:lab1 .
+    kubectl apply -f kubernetes/rabbitmq.yml
+    kubectl -n default rollout status statefulset/rabbitmq-server --timeout=300s
+    kubectl apply -f kubernetes/deployment.yml
+    kubectl apply -f kubernetes/service.yml
+    kubectl -n default rollout status deployment/channel-service --timeout=180s
+
+Reach it with a port-forward, which runs until it is stopped:
+
+    kubectl -n default port-forward service/channel-service 8082:80
+
+### One replica, and why
+
+The service keeps its data in an in-memory database inside the process. A second replica would be a second database, and `GET /channels` would answer differently depending on which pod took the call. Scaling out needs a shared database first; until then the number stays at one.
 
 ## Endpoints
 
@@ -186,3 +223,4 @@ A backend-for-frontend in the strict sense is its own deployable unit, with its 
     src/ChannelService.Shared/  this service's outward contract (DTOs)
     src/Shared.Contracts/       events shared across the system
     tests/                      unit, repository, contract and integration tests
+    kubernetes/                 manifests for running it on a local cluster

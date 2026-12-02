@@ -235,7 +235,9 @@ The second half of that is not true in this local setup: port 8000 is published 
 
 **The read is synchronous and happens before the host is built.** `VaultSecretReader.ReadMessagingCredentials` runs in `Program.cs` before `builder.Build()`, because the messaging client needs the credentials in order to be registered. There is no host yet, and so nothing to `await` into.
 
-**There is no fallback.** If Vault is unreachable, sealed, or refuses the token, the service does not start. A fallback would mean a second copy of the credentials somewhere outside Vault, which is the thing this was meant to remove.
+**There is no fallback.** If Vault is the named source and it is unreachable, sealed, or refuses the token, the service does not start. A fallback would mean a second copy of the credentials somewhere outside Vault, which is the thing this was meant to remove.
+
+**Vault is not the only source, and the service is told which one to use.** `Messaging:CredentialsSource` names it, and the only two values it accepts are `Vault` and `Configuration`. Under Docker Compose it is `Vault`, as described here. In Kubernetes it is `Configuration`, and the credentials arrive as environment variables that the Deployment projects from a Secret the RabbitMQ cluster operator generated. The setting is required: a missing or misspelt value stops the service rather than letting it pick a source nobody intended. Neither source puts the credentials in version control, which is what week 45 was about.
 
 **A service that is already running keeps working while Vault is sealed.** It read the secret once and holds it in memory. The task text expects requests to fail while Vault is sealed; that holds for a service that reads the secret on every request, not for one that reads it at startup — which the same task text asks for. The failure surfaces on the next start, and that is the behaviour this service has.
 
