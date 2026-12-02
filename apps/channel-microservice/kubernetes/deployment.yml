@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: channel-service
+  namespace: default
+spec:
+  # One replica, not the three the assignment suggests. This service keeps its
+  # data in an in-memory database inside the process, so two replicas would be
+  # two separate databases answering the same requests differently. The
+  # assignment's own condition for scaling out — do not rely on per-Pod
+  # in-memory state for shared data — is not met until that changes.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: channel-service
+  template:
+    metadata:
+      labels:
+        app: channel-service
+    spec:
+      containers:
+        - name: channel-service
+          image: channel-service:lab1
+          # Built locally and never pushed to a registry. Never says so plainly:
+          # if the image is not on the node, fail with ErrImageNeverPull rather
+          # than searching a registry for something that was never published.
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: Messaging__Host
+              value: rabbitmq
+            - name: Messaging__CredentialsSource
+              value: Configuration
+            - name: Messaging__Username
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-default-user
+                  key: username
+            - name: Messaging__Password
+              valueFrom:
+                secretKeyRef:
+                  name: rabbitmq-default-user
+                  key: password

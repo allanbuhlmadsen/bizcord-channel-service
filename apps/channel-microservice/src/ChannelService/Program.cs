@@ -37,7 +37,7 @@ builder.Services
 var messagingHost = builder.Configuration["Messaging:Host"]
     ?? throw new InvalidOperationException("Messaging:Host is not configured.");
 
-var credentials = VaultSecretReader.ReadMessagingCredentials(builder.Configuration);
+var credentials = MessagingCredentialsReader.Read(builder.Configuration);
 
 builder.Services.AddMessageClient(
     $"host={messagingHost};username={credentials.Username};password={credentials.Password}");
