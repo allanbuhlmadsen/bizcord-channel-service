@@ -95,6 +95,8 @@ Unit tests run on their own. The integration test boots the service through `Web
 
 Stop the `channel-service` container first if it is running. It shares the subscription id with the test and will consume the test's messages.
 
+The integration test can fail the first time it runs against a broker that was just created, with `No ChannelActivityUpdatedEvent received within 00:00:05`. The test publishes its message as soon as the service has started, and a message published before the queue and its binding exist goes nowhere. Run it again: the queues are there the second time.
+
 Visual Studio's Test Explorer cannot run the integration test unless Visual Studio itself was started with `VAULT_TOKEN` in its environment. A variable set in a PowerShell window afterwards is not inherited, and the test fails with the service unable to start. Run `dotnet test` from the window that holds the token instead.
 
 `ChannelRepositoryTests` use a real `ChannelContext` rather than a fake, and read the result back through a context of their own, whose change tracker is empty. That is deliberate: a fake repository is a dictionary and cannot reproduce how Entity Framework Core decides whether an object is new. Adding a member to a channel that was already stored failed for that reason, and no test could notice, because no test went through Entity Framework Core on that path.
